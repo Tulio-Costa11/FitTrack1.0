@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gamificação - FitTrack</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="../js/auth-utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+
+  <style>
+    body { background-color: #fff; color: #111; font-family: 'Poppins', sans-serif; }
+    .btn-red { background-color: #e63946; color: white; font-weight: 600; border-radius: 9999px; padding: 12px 28px; transition: all 0.3s ease; border: none; cursor: pointer; }
+    .btn-red:hover { background-color: #d62828; transform: scale(1.05); }
+    .gamification-container { min-height: 100vh; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); padding: 2rem 0; }
+    .gamification-title { font-size: 3rem; font-weight: 800; background: linear-gradient(135deg, #e63946, #a0e639); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 1rem; text-align: center; }
+    .medal-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 20px; padding: 2rem; text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); transition: all 0.3s ease; }
+    .medal-card:hover { transform: translateY(-5px); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15); }
+    .medal-icon { width: 100px; height: 100px; background: linear-gradient(135deg, #f59e0b, #fbbf24); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 3rem; color: white; box-shadow: 0 10px 30px rgba(245, 158, 11, 0.3); }
+    .xp-bar { width: 100%; height: 10px; background: #e5e7eb; border-radius: 10px; overflow: hidden; margin: 1rem 0; }
+    .xp-fill { background: linear-gradient(90deg, #10b981, #34d399); height: 100%; width: 45%; transition: width 0.5s ease; }
+    .navbar-custom { background: white; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+    .navbar-custom a:hover { color: #e63946 !important; }
+    .nav-active { color: #e63946 !important; font-weight: 600; }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // 🔐 Verifica autenticação ANTES de renderizar
+    (async () => {
+    await checkAuth();
+
+    // === Navbar ===
+    function Navbar() {
+      const [notifCount, setNotifCount] = React.useState(0);
+
+      const handleLogout = () => {
+        localStorage.clear();
+        window.location.href = 'auth.html';
+      };
+
+      React.useEffect(() => {
+        fetch(`/notificacoes/nao-lidas`, { credentials: 'include' })
+          .then(res => res.json())
+          .then(data => setNotifCount(data.count || 0))
+          .catch(err => console.error("Erro ao carregar notificações:", err));
+      }, []);
+
+      return (
+        <header className="flex justify-between items-center px-8 py-4 bg-white shadow-sm sticky top-0 z-10 navbar-custom">
+          <nav>
+            <ul className="flex space-x-6 text-gray-800 font-medium">
+              <li><a href="index.html" className="hover:text-[#e63946] transition-colors">Início</a></li>
+              <li><a href="perfil.html" className="hover:text-[#e63946] transition-colors">Perfil</a></li>
+              <li><a href="treino_gerenciamento.html" className="hover:text-[#e63946] transition-colors">Treino</a></li>
+              <li><a href="social.html" className="hover:text-[#e63946] transition-colors">Social</a></li>
+              <li><a href="gamificacao.html" className="text-[#e63946] font-semibold nav-active">Gamificação</a></li>
+              <li>
+                <a href="notificacoes.html" className="hover:text-[#e63946] transition-colors relative">
+                  Notificações
+                  {notifCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                      {notifCount}
+                    </span>
+                  )}
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </header>
+      );
+    }
+
+    // === Gamification Page ===
+    function GamificationPage() {
+      const [medalhas, setMedalhas] = React.useState([]);
+      const [xp, setXp] = React.useState(0);
+      const [level, setLevel] = React.useState(0);
+      const [usuario, setUsuario] = React.useState(null);
+      const [loading, setLoading] = React.useState(true);
+
+      const userId = parseInt(localStorage.getItem('userId')) || null;
+
+      // Calcula XP necessário para o próximo nível usando a fórmula: 100 + (N * 50) + (N² * 25)
+      const calcularXpParaNivel = (nivel) => 100 + (nivel * 50) + (nivel * nivel * 25);
+
+      // Carrega dados do usuário e medalhas
+      React.useEffect(() => {
+        if (!userId) {
+          alert("Usuário não logado!");
+          window.location.href = "auth.html";
+          return;
+        }
+
+        Promise.all([
+          // Carrega dados do usuário
+          fetch(`/usuarios/me`, { credentials: 'include' }).then(r => r.json()),
+          // Carrega medalhas do usuário
+          fetch(`/gamificacao/medalhas`, { credentials: 'include' }).then(r => r.json())
+        ])
+        .then(([userData, medalhasData]) => {
+          setUsuario(userData);
+          const userLevel = userData.nivel || 1;
+          const userXp = userData.xp || 0;
+          
+          setLevel(userLevel);
+          setXp(userXp);
+          
+          // Define medalhas com status de desbloqueio
+          if (medalhasData && medalhasData.medalhas) {
+            setMedalhas(medalhasData.medalhas);
+          }
+          setLoading(false);
+        })
+        .catch(err => {
+          console.error("Erro ao carregar dados:", err);
+          setLoading(false);
+        });
+      }, [userId]);
+
+      // Calcula XP acumulado até o nível atual
+      const calcularXpAcumuladoAteNivel = (nivel) => {
+        let total = 0;
+        for (let n = 1; n <= nivel; n++) {
+          total += calcularXpParaNivel(n);
+        }
+        return total;
+      };
+
+      const xpAcumuladoNivelAtual = calcularXpAcumuladoAteNivel(level - 1);
+      const xpNecessarioProximoNivel = calcularXpParaNivel(level);
+      const xpProgressoAtual = xp - xpAcumuladoNivelAtual;
+      const progressoProximo = Math.min(100, (xpProgressoAtual / xpNecessarioProximoNivel) * 100);
+      const nivelProximo = level + 1;
+
+      return (
+        <div className="min-h-screen bg-gray-50">
+          <Navbar userId={userId} />
+          
+    
+
+          <div className="gamification-container">
+            <div className="max-w-6xl mx-auto px-8">
+              {/* XP e Level */}
+              <div className="bg-white rounded-lg p-8 mb-8 shadow-md">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="text-center">
+                    <h2 className="text-4xl font-bold text-gray-800 mb-2">⭐ Nível {level}</h2>
+                    <div className="w-full bg-gray-200 rounded-full h-6 mb-3 overflow-hidden">
+                      <div 
+                        className="bg-gradient-to-r from-green-400 to-green-600 h-6 rounded-full transition-all" 
+                        style={{width: `${progressoProximo}%`}}
+                      ></div>
+                    </div>
+                    <p className="text-gray-600 font-semibold">
+                      {xpProgressoAtual} / {xpNecessarioProximoNivel} XP para Nível {nivelProximo}
+                    </p>
+                    {usuario && (
+                      <div className="mt-3 space-y-1">
+                        <p className="text-gray-500 text-sm">Total XP: {xp}</p>
+                        <p className="text-gray-400 text-xs">
+                          +50 XP por treino | +75 XP se {'>'} 60min
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-center">
+                    <h3 className="text-2xl font-bold text-[#e63946] mb-2">🏆 Badges Conquistadas</h3>
+                    <p className="text-gray-600 text-lg">
+                      {medalhas.filter(m => m.desbloqueado).length} de {medalhas.length} medalhas desbloqueadas
+                    </p>
+                    <p className="text-gray-500 text-sm mt-2">Complete treinos e atinja objetivos para desbloquear mais!</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Medalhas */}
+              {loading ? (
+                <div className="text-center py-12">
+                  <p className="text-gray-600 text-lg">Carregando medalhas...</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {medalhas.map(medal => (
+                    <div key={medal.idMedalha} className={`medal-card ${medal.desbloqueado ? 'border-2 border-yellow-400 bg-yellow-50' : ''}`}>
+                      <div className={`medal-icon ${medal.desbloqueado ? 'bg-gradient-to-br from-yellow-400 to-yellow-500' : 'bg-gradient-to-br from-gray-300 to-gray-400'}`}>
+                        <span style={{fontSize: '3rem'}}>{medal.icone || (medal.desbloqueado ? '🏆' : '🔒')}</span>
+                      </div>
+                      <h3 className="text-xl font-bold text-gray-800 mb-2">{medal.nome}</h3>
+                      <p className="text-gray-600 mb-2">{medal.descricao}</p>
+                      {medal.xpValor && (
+                        <p className="text-sm font-semibold text-green-600 mb-2">
+                          <i className="fa-solid fa-star mr-1"></i>+{medal.xpValor} XP
+                        </p>
+                      )}
+                      {medal.desbloqueado && medal.dataConquista && (
+                        <p className="text-xs text-gray-500 mb-2">
+                          Conquistada em: {new Date(medal.dataConquista).toLocaleDateString('pt-BR')}
+                        </p>
+                      )}
+                      <button className={`${medal.desbloqueado ? 'bg-green-500 hover:bg-green-600' : 'bg-gray-400 cursor-not-allowed'} text-white font-semibold rounded-full py-2 px-4 w-full transition`}>
+                        {medal.desbloqueado ? (
+                          <><i className="fa-solid fa-check mr-2"></i> Desbloqueado!</>
+                        ) : (
+                          <><i className="fa-solid fa-lock mr-2"></i> Bloqueado</>
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-12 text-center py-12 bg-white rounded-lg">
+                <i className="fa-solid fa-star text-yellow-400 text-5xl mb-4"></i>
+                <p className="text-gray-600 text-lg">Mais medalhas virão em breve!</p>
+                <p className="text-gray-500">Complete seus treinos e desbloqueie todas as conquistas</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const userId = checkAuth();
+
+      if (!userId) {
+        window.location.href = "auth.html";
+        return null;
+      }
+
+      return <GamificationPage />;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    })();
+  </script>
+
+</body>
+
+</html>

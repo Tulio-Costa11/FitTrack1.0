@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Executar Treino - FitTrack</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="../js/auth-utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #111;
+      font-family: 'Poppins', sans-serif;
+      min-height: 100vh;
+    }
+
+    .timer-display {
+      font-size: 4rem;
+      font-weight: 900;
+      font-family: 'Courier New', monospace;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .timer-card {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .exercicio-item {
+      background: white;
+      border-left: 4px solid #667eea;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      transition: all 0.3s;
+    }
+
+    .exercicio-item.completo {
+      background: #e8f5e9;
+      border-left-color: #10b981;
+      opacity: 0.8;
+    }
+
+    .exercicio-item input[type="checkbox"] {
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+    }
+
+    .btn-red {
+      background-color: #ef4444;
+      color: white;
+      font-weight: 600;
+      border-radius: 9999px;
+      padding: 12px 28px;
+      transition: all 0.3s ease;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-red:hover {
+      background-color: #dc2626;
+      transform: scale(1.05);
+    }
+
+    .btn-green {
+      background-color: #10b981;
+      color: white;
+      padding: 12px 28px;
+      border-radius: 9999px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-green:hover {
+      background-color: #059669;
+    }
+
+    .container-execucao {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .titulo-execucao {
+      color: white;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: bold;
+      margin-bottom: 30px;
+    }
+
+    .progresso-bar {
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 12px;
+      height: 8px;
+      margin: 20px 0;
+      overflow: hidden;
+    }
+
+    .progresso-fill {
+      background: #10b981;
+      height: 100%;
+      transition: width 0.3s;
+    }
+
+    .modal-anotacoes {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content-anotacoes {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #111;
+    }
+
+    .form-group textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      min-height: 100px;
+      resize: vertical;
+    }
+
+    .navbar-custom {
+      background: white;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .navbar-custom a:hover {
+      color: #e63946 !important;
+    }
+
+    .nav-active {
+      color: #e63946 !important;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // === Navbar ===
+    function Navbar({ userId }) {
+      const [notifCount, setNotifCount] = React.useState(0);
+
+      const handleLogout = () => {
+        localStorage.clear();
+        window.location.href = 'auth.html';
+      };
+
+      React.useEffect(() => {
+        if (!userId) return;
+        fetch(`/notificacoes/nao-lidas`, { credentials: 'include' })
+          .then(res => res.json())
+          .then(data => setNotifCount(data.count || 0))
+          .catch(err => console.error("Erro ao carregar notificações:", err));
+      }, [userId]);
+
+      
+
+      return (
+        <header className="flex justify-between items-center px-8 py-4 bg-white shadow-sm sticky top-0 z-10 navbar-custom">
+          <nav>
+            <ul className="flex space-x-6 text-gray-800 font-medium">
+              <li><a href="index.html" className="hover:text-[#e63946] transition-colors">Início</a></li>
+              <li><a href="perfil.html" className="hover:text-[#e63946] transition-colors">Perfil</a></li>
+              <li><a href="treino_gerenciamento.html" className="text-[#e63946] font-semibold nav-active">Treino</a></li>
+              <li><a href="social.html" className="hover:text-[#e63946] transition-colors">Social</a></li>
+              <li><a href="gamificacao.html" className="hover:text-[#e63946] transition-colors">Gamificação</a></li>
+              <li>
+                <a href="notificacoes.html" className="hover:text-[#e63946] transition-colors relative">
+                  Notificações
+                  {notifCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                      {notifCount}
+                    </span>
+                  )}
+                </a>
+              </li>
+            </ul>
+          </nav>
+          <button onClick={handleLogout} className="text-gray-600 hover:text-red-600 transition-colors">
+            <i className="fas fa-sign-out-alt"></i> Sair
+          </button>
+        </header>
+      );
+    }
+
+    // === Componente de Execução do Treino ===
+    function ExecucaoTreino() {
+      const [treino, setTreino] = React.useState(null);
+      const [exercicios, setExercicios] = React.useState([]);
+      const [exerciciosTreino, setExerciciosTreino] = React.useState([]);
+      const [tempo, setTempo] = React.useState(0);
+      const [ativo, setAtivo] = React.useState(false);
+      const [exerciciosConcluidos, setExerciciosConcluidos] = React.useState({});
+      const [showAnotacoes, setShowAnotacoes] = React.useState(false);
+      const [anotacoes, setAnotacoes] = React.useState('');
+      const [loading, setLoading] = React.useState(true);
+
+      const params = new URLSearchParams(window.location.search);
+      const userId = parseInt(localStorage.getItem('userId')) || null;
+      const treinoId = params.get('treinoId');
+
+      // Carregar dados do treino
+      React.useEffect(() => {
+        const carregarDados = async () => {
+          try {
+            const [treinoRes, exerciciosRes, treExRes] = await Promise.all([
+              fetch(`http://localhost:3002/treinos/${treinoId}`, { credentials: 'include' }),
+              fetch(`http://localhost:3002/exercicios`, { credentials: 'include' }),
+              fetch(`http://localhost:3002/treino-exercicio/treino/${treinoId}`, { credentials: 'include' })
+            ]);
+
+            const treinoData = await treinoRes.json();
+            const exerciciosData = await exerciciosRes.json();
+            const treExData = await treExRes.json();
+
+            setTreino(treinoData);
+            setExercicios(Array.isArray(exerciciosData) ? exerciciosData : []);
+            setExerciciosTreino(Array.isArray(treExData) ? treExData : []);
+          } catch (err) {
+            console.error("Erro ao carregar dados:", err);
+          } finally {
+            setLoading(false);
+          }
+        };
+
+        carregarDados();
+      }, [treinoId]);
+
+      // Timer
+      React.useEffect(() => {
+        let intervalo;
+        if (ativo) {
+          intervalo = setInterval(() => {
+            setTempo(t => t + 1);
+          }, 1000);
+        }
+        return () => clearInterval(intervalo);
+      }, [ativo]);
+
+      // Formatar tempo
+      const formatarTempo = (segundos) => {
+        const horas = Math.floor(segundos / 3600);
+        const minutos = Math.floor((segundos % 3600) / 60);
+        const segs = segundos % 60;
+        return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+      };
+
+      // Toggle exercício
+      const toggleExercicio = (idTreinoExercicio) => {
+        setExerciciosConcluidos(prev => ({
+          ...prev,
+          [idTreinoExercicio]: !prev[idTreinoExercicio]
+        }));
+      };
+
+      // Contar exercícios completos
+      const totalCompletos = Object.values(exerciciosConcluidos).filter(Boolean).length;
+      const totalExercicios = exerciciosTreino.length;
+      const percentual = totalExercicios > 0 ? (totalCompletos / totalExercicios) * 100 : 0;
+
+      // Finalizar treino
+      const finalizarTreino = async () => {
+        if (!confirm('Finalizar treino?')) return;
+        setShowAnotacoes(true);
+      };
+
+      const salvarTreino = async () => {
+        try {
+          const response = await fetch('http://localhost:3002/historico-treino', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              idUsuario: parseInt(userId),
+              idTreino: parseInt(treinoId),
+              dataExecucao: new Date().toISOString(),
+              duracao: formatarTempo(tempo),
+              observacoes: anotacoes
+            })
+          });
+
+          if (response.ok) {
+            alert('✅ Treino salvo com sucesso!');
+            window.location.href = 'treino_gerenciamento.html';
+          } else {
+            alert('❌ Erro ao salvar treino');
+          }
+        } catch (err) {
+          alert('❌ Erro: ' + err.message);
+        }
+      };
+
+      if (loading) {
+        return (
+          <div className="container-execucao">
+            <div className="titulo-execucao">Carregando...</div>
+          </div>
+        );
+      }
+
+      if (!treino) {
+        return (
+          <div className="container-execucao">
+            <div className="titulo-execucao">Treino não encontrado</div>
+          </div>
+        );
+      }
+
+      return (
+        <>
+          <Navbar userId={userId} />
+
+          <div className="container-execucao">
+          <div className="titulo-execucao">
+            <i className="fa-solid fa-play mr-2"></i>{treino.nome}
+          </div>
+
+          {/* Timer */}
+          <div className="timer-card">
+            <div className="timer-display">{formatarTempo(tempo)}</div>
+            <div className="flex gap-3 justify-center mt-6">
+              <button
+                onClick={() => setAtivo(!ativo)}
+                className={ativo ? 'btn-red' : 'btn-green'}
+              >
+                <i className={`fa-solid fa-${ativo ? 'pause' : 'play'} mr-2`}></i>
+                {ativo ? 'Pausar' : 'Iniciar'}
+              </button>
+            </div>
+            <button 
+              onClick={finalizarTreino} 
+              className="btn-green w-full mt-4"
+              style={{ fontSize: '1.1rem', padding: '14px 32px' }}
+            >
+              <i className="fa-solid fa-flag-checkered mr-2"></i>Finalizar Treino
+            </button>
+          </div>
+
+          {/* Progresso */}
+          <div className="bg-white rounded-lg p-4 mb-6" style={{ boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)' }}>
+            <p className="text-center text-gray-700 font-semibold mb-3">
+              Progresso: {totalCompletos}/{totalExercicios} exercícios
+            </p>
+            <div className="progresso-bar">
+              <div className="progresso-fill" style={{ width: `${percentual}%` }}></div>
+            </div>
+          </div>
+
+          {/* Exercícios */}
+          <div className="bg-white rounded-lg p-6" style={{ boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)' }}>
+            <h2 className="text-2xl font-bold text-gray-800 mb-4">
+              <i className="fa-solid fa-list mr-2"></i>Exercícios
+            </h2>
+
+            {exerciciosTreino.length === 0 ? (
+              <p className="text-gray-600">Nenhum exercício adicionado a este treino.</p>
+            ) : (
+              <>
+                <div className="space-y-3 mb-6">
+                  {exerciciosTreino.map(ex => {
+                    const completo = exerciciosConcluidos[ex.idTreinoExercicio];
+                    return (
+                      <div
+                        key={ex.idTreinoExercicio}
+                        className={`exercicio-item ${completo ? 'completo' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={completo || false}
+                          onChange={() => toggleExercicio(ex.idTreinoExercicio)}
+                        />
+                        <div className="flex-1">
+                          <p className="font-semibold" style={{ textDecoration: completo ? 'line-through' : 'none' }}>
+                            {ex.nomeExercicio || 'Exercício'}
+                          </p>
+                          <p className="text-sm text-gray-600">
+                            {ex.series} série{ex.series > 1 ? 's' : ''}{ex.repeticoes ? ` × ${ex.repeticoes} rep${ex.repeticoes > 1 ? 's' : ''}` : ''}
+                          </p>
+                        </div>
+                        {completo && <i className="fa-solid fa-check text-green-500"></i>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Modal de Anotações */}
+          {showAnotacoes && (
+            <div className="modal-anotacoes">
+              <div className="modal-content-anotacoes">
+                <h2 className="text-2xl font-bold mb-6 text-gray-800">
+                  <i className="fa-solid fa-note-sticky mr-2"></i>Anotações do Treino
+                </h2>
+
+                <div className="form-group">
+                  <label htmlFor="anotacoes">Como foi? Deixe suas anotações:</label>
+                  <textarea
+                    id="anotacoes"
+                    placeholder="Ex: Treino muito bom, senti muita queimação... ou deixe em branco"
+                    value={anotacoes}
+                    onChange={(e) => setAnotacoes(e.target.value)}
+                  ></textarea>
+                </div>
+
+                <div className="flex gap-3">
+                  <button onClick={salvarTreino} className="btn-green flex-1">
+                    <i className="fa-solid fa-save mr-2"></i>Salvar Treino
+                  </button>
+                  <button
+                    onClick={() => setShowAnotacoes(false)}
+                    className="btn-red flex-1"
+                  >
+                    <i className="fa-solid fa-times mr-2"></i>Cancelar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        </>
+      );
+    }
+
+    // === App ===
+    function App() {
+      const userId = parseInt(localStorage.getItem('userId')) || null;
+
+      if (!userId) {
+        alert("Usuário não logado! Redirecionando para login...");
+        window.location.href = "auth.html";
+        return null;
+      }
+
+      return (
+        <div className="min-h-screen">
+          <ExecucaoTreino />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

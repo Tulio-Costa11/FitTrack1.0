@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meus Treinos - FitTrack</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="../js/auth-utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+
+  <style>
+    body {
+      background-color: #fff;
+      color: #111;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .btn-red {
+      background-color: #e63946;
+      color: white;
+      font-weight: 600;
+      border-radius: 9999px;
+      padding: 12px 28px;
+      transition: all 0.3s ease;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-red:hover {
+      background-color: #d62828;
+      transform: scale(1.05);
+    }
+
+    .btn-green {
+      background-color: #10b981;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-green:hover {
+      background-color: #059669;
+    }
+
+    .btn-blue {
+      background-color: #3b82f6;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-blue:hover {
+      background-color: #2563eb;
+    }
+
+    .btn-danger {
+      background-color: #ef4444;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-danger:hover {
+      background-color: #dc2626;
+    }
+
+    .treino-card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transition: all 0.3s;
+    }
+
+    .treino-card:hover {
+      box-shadow: 0 4px 16px rgba(230, 57, 70, 0.15);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #111;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // 🔐 Verifica autenticação ANTES de renderizar
+    (async () => {
+    await checkAuth();
+
+    // === Navbar ===
+    function Navbar({ userId }) {
+      const [fotoPerfil, setFotoPerfil] = React.useState(null);
+      const [notifCount, setNotifCount] = React.useState(0);
+
+      React.useEffect(() => {
+        if (userId) {
+          fetch(`/usuarios/me`, { credentials: 'include' })
+            .then(res => res.json())
+            .then(data => setFotoPerfil(data.fotoPerfil))
+            .catch(err => console.error("Erro ao carregar foto de perfil:", err));
+
+          fetch(`/notificacoes/nao-lidas`, { credentials: 'include' })
+            .then(res => res.json())
+            .then(count => setNotifCount(count))
+            .catch(err => console.error("Erro ao carregar notificações:", err));
+        }
+      }, [userId]);
+
+      
+
+      return (
+        <header className="flex justify-between items-center px-8 py-4 bg-white shadow-sm sticky top-0 z-10">
+          <nav>
+            <ul className="flex space-x-6 text-gray-800 font-medium">
+              <li><a href="index.html" className="hover:text-[#e63946]">Início</a></li>
+              <li><a href="perfil.html" className="hover:text-[#e63946]">Perfil</a></li>
+              <li><a href="treino_gerenciamento.html" className="text-[#e63946] font-semibold">Treino</a></li>
+              <li><a href="social.html" className="hover:text-[#e63946]">Social</a></li>
+              <li><a href="gamificacao.html" className="hover:text-[#e63946]">Gamificação</a></li>
+              <li>
+                <a href="notificacoes.html" className="hover:text-[#e63946] relative">
+                  Notificações
+                  {notifCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                      {notifCount}
+                    </span>
+                  )}
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </header>
+      );
+    }
+        // === Componente Principal ===
+    function GerenciamentoTreinos() {
+      const [treinos, setTreinos] = React.useState([]);
+      const [exercicios, setExercicios] = React.useState([]);
+      const [treinoExercicios, setTreinoExercicios] = React.useState([]);
+      const [historico, setHistorico] = React.useState([]);
+      const [loading, setLoading] = React.useState(true);
+      const [showModal, setShowModal] = React.useState(false);
+      const [showExerciciosModal, setShowExerciciosModal] = React.useState(false);
+      const [showHistoricoModal, setShowHistoricoModal] = React.useState(false);
+      const [editando, setEditando] = React.useState(null);
+      const [treinoSelecionado, setTreinoSelecionado] = React.useState(null);
+      const [formData, setFormData] = React.useState({ nome: '', objetivo: '' });
+      const [formExercicio, setFormExercicio] = React.useState({ nomeExercicio: '', series: '', repeticoes: '' });
+      const [mensagem, setMensagem] = React.useState('');
+
+      const userId = parseInt(localStorage.getItem('userId')) || null;
+
+      // ===============================
+      // 🔥 NOVO — Gerar treino com IA
+      // ===============================
+      const [showIAModal, setShowIAModal] = React.useState(false);
+      const [iaPedido, setIaPedido] = React.useState("");
+      
+      const gerarTreinoIA = async () => {
+        if (!iaPedido.trim()) {
+          setMensagem("❌ Por favor, descreva o treino que você deseja.");
+          setTimeout(() => setMensagem(""), 3000);
+          return;
+        }
+
+        setShowIAModal(false);
+        setMensagem("🤖 Gerando treino com IA…");
+
+        try {
+          const resp = await fetch("http://localhost:3002/ia/gerar-treino", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              idUsuario: parseInt(userId),
+              pedido: iaPedido
+            })
+          });
+
+          const data = await resp.json();
+          setIaPedido(""); // Clear the input after success
+          console.log("IA retorno:", data);
+
+          if (data.status === "ok") {
+            setMensagem("✅ Treino criado automaticamente!");
+            carregarTreinos();
+          } else {
+            setMensagem("❌ Erro: " + (data.mensagem || "Falha ao gerar treino."));
+          }
+
+        } catch (err) {
+          console.error("Erro IA:", err);
+          setMensagem("❌ Erro ao comunicar com a IA.");
+        }
+
+        setTimeout(() => setMensagem(""), 4000);
+      };
+
+      // ===============================
+      // Carregar treinos do usuário
+      // ===============================
+      const carregarTreinos = React.useCallback(() => {
+        if (!userId) return;
+        setLoading(true);
+        Promise.all([
+          fetch(`/treinos/usuario`, { credentials: 'include' }).then(r => r.json()),
+          fetch(`http://localhost:3002/exercicios`, { credentials: 'include' }).then(r => r.json()),
+          fetch(`/historico-treino/usuario`, { credentials: 'include' }).then(r => r.json())
+        ])
+        .then(([treinos, exs, hist]) => {
+          setTreinos(Array.isArray(treinos) ? treinos : []);
+          setExercicios(Array.isArray(exs) ? exs : []);
+          setHistorico(Array.isArray(hist) ? hist : []);
+        })
+        .catch(err => {
+          console.error("Erro ao carregar dados:", err);
+          setTreinos([]);
+          setExercicios([]);
+          setHistorico([]);
+        })
+        .finally(() => setLoading(false));
+      }, [userId]);
+
+      React.useEffect(() => {
+        carregarTreinos();
+      }, [carregarTreinos]);
+
+      // Funções antigas (mantidas)
+      const carregarExerciciosTreino = async (idTreino) => {
+        try {
+          const response = await fetch(`http://localhost:3002/treino-exercicio/treino/${idTreino}`, { credentials: 'include' });
+          const data = await response.json();
+          setTreinoExercicios(Array.isArray(data) ? data : []);
+        } catch (err) {
+          console.error("Erro ao carregar exercícios do treino:", err);
+        }
+      };
+
+      const abrirNovoTreino = () => {
+        setEditando(null);
+        setFormData({ nome: '', objetivo: '' });
+        setShowModal(true);
+        setMensagem('');
+      };
+
+      const abrirEdicao = (treino) => {
+        setEditando(treino);
+        setFormData({ nome: treino.nome, objetivo: treino.objetivo });
+        setShowModal(true);
+        setMensagem('');
+      };
+
+      const fecharModal = () => {
+        setShowModal(false);
+        setEditando(null);
+        setFormData({ nome: '', objetivo: '' });
+      };
+
+      const salvarTreino = async () => {
+        if (!formData.nome.trim()) {
+          setMensagem('O nome do treino é obrigatório!');
+          return;
+        }
+
+        setMensagem('💾 Salvando...');
+        const startTime = Date.now();
+
+        try {
+          let response;
+          if (editando) {
+            response = await fetch(`http://localhost:3002/treinos/${editando.idTreino}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                idUsuario: userId,
+                ...formData
+              })
+            });
+          } else {
+            response = await fetch('http://localhost:3002/treinos', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                idUsuario: parseInt(userId),
+                ...formData
+              })
+            });
+          }
+
+          if (response.ok) {
+            setMensagem(editando ? '✅ Treino atualizado!' : '✅ Treino criado!');
+            fecharModal();
+            carregarTreinos();
+          } else {
+            const errorText = await response.text();
+            setMensagem('❌ Erro ao salvar treino: ' + errorText);
+          }
+        } catch (err) {
+          setMensagem('❌ Erro: ' + err.message);
+        }
+      };
+
+      const deletarTreino = async (idTreino) => {
+        if (!confirm('Tem certeza que deseja deletar este treino?')) return;
+
+        try {
+          const response = await fetch(`http://localhost:3002/treinos/${idTreino}`, {
+            method: 'DELETE'
+          });
+
+          if (response.ok) {
+            setMensagem('✅ Treino deletado!');
+            carregarTreinos();
+          } else {
+            setMensagem('❌ Erro ao deletar treino');
+          }
+        } catch (err) {
+          setMensagem('❌ Erro na requisição: ' + err.message);
+        }
+      };
+
+      const abrirExerciciosModal = async (treino) => {
+        setTreinoSelecionado(treino);
+        await carregarExerciciosTreino(treino.idTreino);
+        setShowExerciciosModal(true);
+      };
+
+      const fecharExerciciosModal = () => {
+        setShowExerciciosModal(false);
+        setTreinoSelecionado(null);
+        setTreinoExercicios([]);
+        setFormExercicio({ nomeExercicio: '', series: '', repeticoes: '' });
+      };
+
+      const adicionarExercicio = async () => {
+        if (!formExercicio.nomeExercicio.trim() || !formExercicio.series) {
+          setMensagem('Digite um nome de exercício e o número de séries!');
+          return;
+        }
+
+        try {
+          const response = await fetch('http://localhost:3002/treino-exercicio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              idTreino: treinoSelecionado.idTreino,
+              nomeExercicio: formExercicio.nomeExercicio.trim(),
+              series: parseInt(formExercicio.series),
+              repeticoes: formExercicio.repeticoes ? parseInt(formExercicio.repeticoes) : null
+            })
+          });
+
+          if (response.ok) {
+            setMensagem('✅ Exercício adicionado!');
+            setFormExercicio({ nomeExercicio: '', series: '', repeticoes: '' });
+            await carregarExerciciosTreino(treinoSelecionado.idTreino);
+          } else {
+            setMensagem('❌ Erro ao adicionar exercício');
+          }
+        } catch (err) {
+          setMensagem('❌ Erro ao adicionar: ' + err.message);
+        }
+      };
+
+      const removerExercicio = async (idTreinoExercicio) => {
+        if (!confirm('Remover este exercício do treino?')) return;
+
+        try {
+          const response = await fetch(`http://localhost:3002/treino-exercicio/${idTreinoExercicio}`, {
+            method: 'DELETE'
+          });
+
+          if (response.ok) {
+            setMensagem('✅ Exercício removido!');
+            await carregarExerciciosTreino(treinoSelecionado.idTreino);
+          } else {
+            setMensagem('❌ Erro ao remover exercício');
+          }
+        } catch (err) {
+          setMensagem('❌ Erro: ' + err.message);
+        }
+      };
+
+      const iniciarTreino = (idTreino) => {
+        window.location.href = `treino_execucao.html?treinoId=${idTreino}`;
+      };
+
+      const abrirHistoricoModal = () => {
+        setShowHistoricoModal(true);
+      };
+
+      const fecharHistoricoModal = () => {
+        setShowHistoricoModal(false);
+      };
+
+      const deletarHistorico = async (idHistorico) => {
+        if (!confirm('⚠️ Tem certeza que deseja excluir este treino do histórico?')) return;
+
+        try {
+          const res = await fetch(`http://localhost:3002/historico-treino/${idHistorico}`, {
+            method: 'DELETE'
+          });
+
+          if (res.ok) {
+            setMensagem('✅ Treino excluído do histórico!');
+            carregarTreinos();
+          } else {
+            alert('❌ Erro ao excluir treino do histórico');
+          }
+        } catch (err) {
+          console.error('Erro ao excluir histórico:', err);
+          alert('❌ Erro: ' + err.message);
+        }
+      };
+
+      if (!userId) {
+        return (
+          <div className="text-center py-12">
+            <p className="text-xl text-red-600">Usuário não identificado. Redirecionando...</p>
+          </div>
+        );
+      }
+
+      return (
+        <>
+          <Navbar userId={userId} />
+          
+          
+
+          <div className="min-h-screen bg-gray-50">
+            <div className="max-w-4xl mx-auto px-6 py-12">
+              <div className="mb-8">
+
+              {/* BOTÕES PRINCIPAIS */}
+              <div className="flex gap-2">
+
+                <button onClick={abrirNovoTreino} className="btn-red">
+                  <i className="fa-solid fa-plus mr-2"></i>Novo Treino
+                </button>
+
+                <button onClick={() => setShowIAModal(true)} className="btn-blue">
+                  <i className="fa-solid fa-robot mr-2"></i>Gerar Treino com IA
+                </button>
+
+                <button onClick={abrirHistoricoModal} className="btn-blue">
+                  <i className="fa-solid fa-history mr-2"></i>Histórico
+                </button>
+
+              </div>
+            </div>
+
+            {mensagem && (
+              <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg text-blue-800">
+                {mensagem}
+              </div>
+            )}
+
+            {loading ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500">Carregando treinos...</p>
+              </div>
+            ) : treinos.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500 text-lg">Você ainda não criou nenhum treino.</p>
+                <button onClick={abrirNovoTreino} className="btn-red mt-6">
+                  Criar seu primeiro treino
+                </button>
+              </div>
+            ) : (
+              <div className="fade-in">
+                {treinos.map(treino => (
+                  <div key={treino.idTreino} className="treino-card">
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex-1">
+                        <h2 className="text-2xl font-bold text-[#e63946] mb-2">{treino.nome}</h2>
+                        <p className="text-gray-600 mb-2">{treino.objetivo || 'Sem objetivo definido'}</p>
+                        <p className="text-sm text-gray-400">
+                          <i className="fa-solid fa-calendar mr-2"></i>
+                          {new Date(treino.dataCriacao).toLocaleDateString('pt-BR')}
+                        </p>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => iniciarTreino(treino.idTreino)}
+                          className="btn-green"
+                          title="Iniciar treino"
+                        >
+                          <i className="fa-solid fa-play mr-2"></i>Iniciar
+                        </button>
+
+                        <button
+                          onClick={() => abrirExerciciosModal(treino)}
+                          className="btn-blue"
+                          title="Gerenciar exercícios"
+                        >
+                          <i className="fa-solid fa-list"></i>
+                        </button>
+
+                        <button
+                          onClick={() => abrirEdicao(treino)}
+                          className="btn-blue"
+                          title="Editar treino"
+                        >
+                          <i className="fa-solid fa-pen"></i>
+                        </button>
+
+                        <button
+                          onClick={() => deletarTreino(treino.idTreino)}
+                          className="btn-danger"
+                          title="Deletar treino"
+                        >
+                          <i className="fa-solid fa-trash"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* MODAL DE CRIAÇÃO/EDIÇÃO */}
+          {showModal && (
+            <div className="modal-overlay" onClick={fecharModal}>
+              <div className="modal-content fade-in" onClick={e => e.stopPropagation()}>
+                <h2 className="text-2xl font-bold mb-6 text-[#e63946]">
+                  {editando ? '✏️ Editar Treino' : '➕ Novo Treino'}
+                </h2>
+
+                <div className="form-group">
+                  <label htmlFor="nome">Nome do Treino</label>
+                  <input
+                    id="nome"
+                    type="text"
+                    placeholder="Ex: Treino de Peito"
+                    value={formData.nome}
+                    onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="objetivo">Objetivo</label>
+                  <textarea
+                    id="objetivo"
+                    placeholder="Ex: Ganhar massa muscular no peito e tríceps"
+                    value={formData.objetivo}
+                    onChange={(e) => setFormData({ ...formData, objetivo: e.target.value })}
+                  ></textarea>
+                </div>
+
+                <div className="flex gap-3">
+                  <button onClick={salvarTreino} className="btn-green flex-1">
+                    <i className="fa-solid fa-save mr-2"></i>
+                    Salvar
+                  </button>
+
+                  <button onClick={fecharModal} className="btn-red flex-1">
+                    <i className="fa-solid fa-times mr-2"></i>
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DE EXERCÍCIOS */}
+          {showExerciciosModal && treinoSelecionado && (
+            <div className="modal-overlay" onClick={fecharExerciciosModal}>
+              <div className="modal-content fade-in max-w-2xl" onClick={e => e.stopPropagation()}>
+                <h2 className="text-2xl font-bold mb-6 text-[#e63946]">
+                  Exercícios: {treinoSelecionado.nome}
+                </h2>
+
+                {treinoExercicios.length > 0 && (
+                  <div className="mb-6">
+                    <h3 className="font-semibold mb-3">Exercícios adicionados:</h3>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {treinoExercicios.map(ex => (
+                        <div key={ex.idTreinoExercicio} className="flex justify-between items-center p-3 bg-gray-100 rounded">
+                          <div>
+                            <p className="font-medium">{ex.nomeExercicio || 'Exercício'}</p>
+                            <p className="text-sm text-gray-600">
+                              {ex.series} série{ex.series > 1 ? 's' : ''}
+                              {ex.repeticoes ? ` × ${ex.repeticoes} rep${ex.repeticoes > 1 ? 's' : ''}` : ''}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => removerExercicio(ex.idTreinoExercicio)}
+                            className="btn-danger"
+                          >
+                            <i className="fa-solid fa-trash"></i>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <hr className="my-6" />
+
+                <h3 className="font-semibold mb-3">Adicionar Exercício:</h3>
+                <div className="form-group">
+                  <label htmlFor="exercicio">Exercício</label>
+                  <input
+                    id="exercicio"
+                    type="text"
+                    placeholder="Ex: Supino, Agachamento…"
+                    value={formExercicio.nomeExercicio}
+                    onChange={(e) => setFormExercicio({ ...formExercicio, nomeExercicio: e.target.value })}
+                    className="w-full p-2 border rounded"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-group">
+                    <label htmlFor="series">Séries</label>
+                    <input
+                      id="series"
+                      type="number"
+                      min="1"
+                      value={formExercicio.series}
+                      onChange={(e) => setFormExercicio({ ...formExercicio, series: e.target.value })}
+                      placeholder="Ex: 3"
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="repeticoes">Repetições</label>
+                    <input
+                      id="repeticoes"
+                      type="number"
+                      min="1"
+                      value={formExercicio.repeticoes}
+                      onChange={(e) => setFormExercicio({ ...formExercicio, repeticoes: e.target.value })}
+                      placeholder="Ex: 10"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-3 mt-6">
+                  <button onClick={adicionarExercicio} className="btn-green flex-1">
+                    <i className="fa-solid fa-plus mr-2"></i>Adicionar
+                  </button>
+                  <button onClick={fecharExerciciosModal} className="btn-red flex-1">
+                    <i className="fa-solid fa-times mr-2"></i>Fechar
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DE HISTÓRICO */}
+          {showHistoricoModal && (
+            <div className="modal-overlay" onClick={fecharHistoricoModal}>
+              <div className="modal-content fade-in max-w-2xl" onClick={e => e.stopPropagation()}>
+                <h2 className="text-2xl font-bold mb-6 text-[#e63946]">
+                  <i className="fa-solid fa-history mr-2"></i>Histórico de Treinos
+                </h2>
+
+                {historico.length === 0 ? (
+                  <p className="text-gray-600">Nenhum treino realizado ainda.</p>
+                ) : (
+                  <div className="space-y-3 max-h-96 overflow-y-auto">
+                    {historico.map(h => {
+                      const treino = treinos.find(t => t.idTreino === h.idTreino);
+                      return (
+                        <div key={h.idHistorico} className="p-4 bg-gray-100 rounded flex justify-between items-start">
+                          <div className="flex-1">
+                            <p className="font-semibold">{treino?.nome || 'Treino'}</p>
+                            <p className="text-sm text-gray-600">
+                              <i className="fa-solid fa-calendar mr-2"></i>
+                              {new Date(h.dataExecucao).toLocaleDateString('pt-BR')}
+                            </p>
+                            <p className="text-sm text-gray-600">
+                              <i className="fa-solid fa-clock mr-2"></i>
+                              Duração: {h.duracao || 'Não registrado'}
+                            </p>
+                            {h.observacoes && (
+                              <p className="text-sm text-gray-700 mt-2">
+                                <strong>Notas:</strong> {h.observacoes}
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            onClick={() => deletarHistorico(h.idHistorico)}
+                            className="btn-danger ml-3"
+                            title="Excluir treino do histórico"
+                            style={{ padding: '8px 16px', fontSize: '0.875rem' }}
+                          >
+                            <i className="fa-solid fa-trash"></i>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <button onClick={fecharHistoricoModal} className="btn-red w-full mt-6">
+                  Fechar
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL DE GERAÇÃO DE TREINO COM IA */}
+          {showIAModal && (
+            <div className="modal-overlay" onClick={() => setShowIAModal(false)}>
+              <div className="modal-content fade-in max-w-2xl" onClick={e => e.stopPropagation()}>
+                <h2 className="text-2xl font-bold mb-6 text-[#e63946]">
+                  <i className="fa-solid fa-robot mr-2"></i>Gerar Treino com IA
+                </h2>
+
+                <div className="form-group">
+                  <label htmlFor="iaPedido" className="block mb-2 text-gray-700 font-semibold">
+                    Descreva o treino que você deseja
+                  </label>
+                  <textarea
+                    id="iaPedido"
+                    className="w-full border border-gray-300 rounded-lg p-4 focus:outline-none focus:ring-2 focus:ring-[#e63946]"
+                    placeholder="Exemplo: Treino de costas para hipertrofia com foco em largura&#10;&#10;Seja específico! Você pode incluir:&#10;• Grupo muscular (peito, costas, pernas, etc)&#10;• Objetivo (hipertrofia, força, resistência)&#10;• Nível (iniciante, intermediário, avançado)&#10;• Equipamento disponível (halteres, barra, máquinas)&#10;• Tempo disponível&#10;• Preferências pessoais"
+                    value={iaPedido}
+                    onChange={(e) => setIaPedido(e.target.value)}
+                    rows="12"
+                    style={{ minHeight: '300px', fontSize: '16px', lineHeight: '1.6' }}
+                  ></textarea>
+                  <p className="text-sm text-gray-500 mt-2">
+                    💡 Dica: Quanto mais detalhado, melhor será o treino gerado!
+                  </p>
+                </div>
+
+                <div className="flex gap-3 mt-6">
+                  <button 
+                    onClick={gerarTreinoIA} 
+                    className="btn-green flex-1"
+                    disabled={!iaPedido.trim()}
+                  >
+                    <i className="fa-solid fa-wand-magic-sparkles mr-2"></i>
+                    Gerar Treino
+                  </button>
+
+                  <button 
+                    onClick={() => {
+                      setShowIAModal(false);
+                      setIaPedido("");
+                    }} 
+                    className="btn-red flex-1"
+                  >
+                    <i className="fa-solid fa-times mr-2"></i>
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+        </div>
+        </>
+      );
+    }
+
+    // === Footer ===
+    function Footer() {
+      return (
+        <footer className="text-center py-8 bg-gray-900 text-gray-300">
+          <p>&copy; 2025 FitTrack — Seu Gerenciador de Treinos</p>
+        </footer>
+      );
+    }
+
+    // === App ===
+    function App() {
+      const userId = parseInt(localStorage.getItem("userId")) || null;
+
+      if (!userId) {
+        alert("Usuário não logado! Redirecionando para login...");
+        window.location.href = "auth.html";
+        return null;
+      }
+
+      return (
+        <div className="flex flex-col min-h-screen">
+          <GerenciamentoTreinos />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    })();
+  </script>
+</body>
+</html>

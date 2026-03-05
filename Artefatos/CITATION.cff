@@ -1,0 +1,32 @@
+cff-version: 1.0.1
+message: Please cite this software using these metadata.
+title: FitTrack - Sistema de Gerenciamento de Treinos e Fitness
+authors:
+  - family-names: Martins Reis
+    given-names: Tiago 
+  - family-names: Geraldo Costa Silva
+    given-names: Túlio 
+  - family-names: Benicio Fonseca do Nascimento
+    given-names: Gabriel 
+  - family-names: Lucas
+    given-names: Davi
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Jerônimo de Almeida
+    given-names: Sandro 
+  - name-suffix: Professor
+    affiliation: PUC Minas
+    family-names: Mara Freitas Diniz
+    given-names: Luciana 
+keywords:
+  - fitness
+  - gerenciamento-de-treinos
+  - gamificação
+  - web-application
+  - react
+  - java
+  - postgresql
+repository-code: https://github.com/ICEI-PUC-Minas-CC-TI/plmg-cc-ti2-2025-2-g25-fittrack
+license: CC-BY-4.0
+version: 1.0.0
+date-released: 2025-11-28

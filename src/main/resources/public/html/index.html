@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitTrack - Sua Jornada Fitness</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- React -->
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <!-- Babel -->
+  <script src="../js/auth-utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+
+  <style>
+    body { background-color: #fff; color: #111; font-family: 'Poppins', sans-serif; }
+    .btn-red { background-color:#e63946; color:white; font-weight:600; border-radius:9999px; padding:12px 28px; transition:.3s; }
+    .btn-red:hover { background-color:#d62828; transform:scale(1.05); }
+    .mockup-container{display:flex;flex-direction:column;gap:20px;max-width:700px;margin:80px auto;padding:2rem;border-radius:20px;background:radial-gradient(circle,#1e1e1e,#111);color:white;box-shadow:0 10px 40px rgba(0,0,0,0.4);}
+    .ia-chat{background:rgba(255,255,255,0.08);border-radius:10px;padding:16px;height:300px;width:100%;overflow-y:auto;display:flex;flex-direction:column;gap:10px;font-size:0.95rem;}
+    .msg{padding:10px 14px;border-radius:10px;max-width:85%;white-space:pre-wrap;}
+    .user{align-self:flex-end;background:#e63946;}
+    .bot{align-self:flex-start;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);}
+    .typing{font-style:italic;opacity:.7;}
+    .gym-bg{background:linear-gradient(rgba(0,0,0,0.4),rgba(0,0,0,0.4)),url('https://images.unsplash.com/photo-1605296867304-46d5465a13f1?auto=format&fit=crop&w=1600&q=80');background-size:cover;background-position:center;}
+    .card{background:#f8f9fa;border-radius:12px;padding:30px;transition:.3s;}
+    .card:hover{transform:translateY(-5px);box-shadow:0 5px 20px rgba(0,0,0,.1);}
+  </style>
+</head>
+
+<body>
+<div id="root"></div>
+
+  <script type="text/babel">
+
+// 🔐 Verifica autenticação ANTES de renderizar
+(async () => {
+  await checkAuth();
+
+// === Navbar ===
+function Navbar() {
+  const [profilePic, setProfilePic] = React.useState(null);
+  const [userName, setUserName] = React.useState("");
+  const [notifCount, setNotifCount] = React.useState(0);
+
+  React.useEffect(() => {
+    // Carregar dados do usuário logado
+    fetch(`/usuarios/me`, { credentials: 'include' })
+      .then(res => {
+        if (!res.ok) throw new Error('Sessão inválida');
+        return res.json();
+      })
+      .then(data => {
+        if (data.fotoPerfil) setProfilePic(data.fotoPerfil);
+        if (data.nome) setUserName(data.nome);
+      })
+      .catch(err => {
+        console.error("Erro ao carregar perfil:", err);
+        // Se sessão expirou, redirecionar para login
+        localStorage.clear();
+        window.location.href = 'auth.html';
+      });
+    
+    // Carregar notificações não lidas
+    fetch(`/notificacoes/nao-lidas`, { credentials: 'include' })
+      .then(res => {
+        if (!res.ok) throw new Error('Erro ao carregar notificações');
+        return res.json();
+      })
+      .then(data => setNotifCount(data.count || 0))
+      .catch(err => console.error("Erro ao carregar notificações:", err));
+  }, []);
+
+  return (
+    <header className="flex justify-between items-center px-8 py-4 bg-white shadow-sm sticky top-0 z-10">
+      <nav>
+        <ul className="flex space-x-6 text-gray-800 font-medium">
+          <li><a href="index.html" className="text-[#e63946] font-semibold">Início</a></li>
+          <li><a href="perfil.html" className="hover:text-[#e63946]">Perfil</a></li>
+          <li><a href="treino_gerenciamento.html" className="hover:text-[#e63946]">Treino</a></li>
+          <li><a href="social.html" className="hover:text-[#e63946]">Social</a></li>
+          <li><a href="gamificacao.html" className="hover:text-[#e63946]">Gamificação</a></li>
+          <li>
+            <a href="notificacoes.html" className="hover:text-[#e63946] relative">
+              Notificações
+              {notifCount > 0 && (
+                <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                  {notifCount}
+                </span>
+              )}
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </header>
+  );
+}
+
+
+
+// === CHAT IA LIVRE ===
+function Hero() {
+  const [chat, setChat] = React.useState([
+    { sender: "bot", text: "👋 Olá! Eu sou sua Personal Trainer AI." },
+    { sender: "bot", text: "Pode me perguntar sobre treino, dieta, suplementação e hábitos saudáveis!" }
+  ]);
+  const [input, setInput] = React.useState("");
+  const [loading, setLoading] = React.useState(false);
+
+  async function sendMessage() {
+    const text = input.trim();
+    if (!text) return;
+
+    setChat(prev => [...prev, { sender:"user", text }]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("http://localhost:3002/ia/perguntar", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ pergunta: text })
+      });
+
+      const data = await res.json();
+      const reply = data.resposta || "❓ Não entendi, pode repetir?";
+
+      setChat(prev => [...prev, { sender:"bot", text:reply }]);
+    } catch (err) {
+      setChat(prev => [...prev, { sender:"bot", text:"⚠️ Erro ao conectar à IA." }]);
+    }
+
+    setLoading(false);
+  }
+
+  return (
+    <section className="text-center py-24 bg-gray-50">
+      <h1 className="text-4xl md:text-5xl font-extrabold mb-6">Converse com sua IA Fitness 🤖🔥</h1>
+      <div className="mockup-container">
+        <div className="ia-chat">
+          {chat.map((m,i)=>( <div key={i} className={`msg ${m.sender}`}>{m.text}</div> ))}
+          {loading && <div className="msg bot typing">Digitando...</div>}
+        </div>
+
+        <div className="flex gap-2 mt-4 w-full">
+          <input type="text" value={input} onChange={(e)=>setInput(e.target.value)}
+            onKeyDown={(e)=>e.key==="Enter"&&sendMessage()}
+            placeholder="Pergunte: treino para peito, dieta bulking, HIIT, creatina..."
+            className="flex-1 p-3 rounded-full text-gray-800 outline-none" />
+          <button onClick={sendMessage} className="btn-red"><i className="fa-solid fa-paper-plane"></i></button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+
+// --- Seções restantes ---
+function GymSection(){return(<section className="gym-bg text-center py-32 text-white"><h2 className="text-4xl font-bold mb-4">Treine como um profissional</h2><p className="text-lg mb-6 max-w-2xl mx-auto">Treinos personalizados e acompanhamento completo.</p><button className="btn-red">Planos de Treino</button></section>);}
+function Beneficios(){const cards=[{icon:"fa-solid fa-dumbbell",title:"Treinos Personalizados",desc:"Acompanhe sua evolução."},{icon:"fa-solid fa-medal",title:"Gamificação",desc:"XP e medalhas para motivação."},{icon:"fa-solid fa-users",title:"Comunidade",desc:"Evolua com amigos."},{icon:"fa-solid fa-stopwatch",title:"Controle de Treino",desc:"Registre séries e progresso."}];return(<section className="py-20 text-center"><h2 className="text-4xl font-bold mb-12 text-[#e63946]">Por que usar o FitTrack?</h2><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 max-w-6xl mx-auto">{cards.map((c,i)=>(<div key={i} className="card"><i className={`${c.icon} text-[#e63946] text-4xl mb-4`}></i><h3 className="text-xl font-semibold mb-2">{c.title}</h3><p className="text-gray-600">{c.desc}</p></div>))}</div></section>);}
+function Footer(){return(<footer className="text-center py-8 bg-gray-900 text-gray-300"><p>© 2025 FitTrack</p></footer>);}
+function App(){
+  return(<>
+    <Navbar/>
+    <Hero/><GymSection/><Beneficios/><Footer/>
+  </>);
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+})();
+
+</script>
+</body>
+</html>

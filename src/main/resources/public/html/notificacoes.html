@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notificações - FitTrack</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="../js/auth-utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+
+  <style>
+    body {
+      background-color: #fff;
+      color: #111;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .btn-red {
+      background-color: #e63946;
+      color: white;
+      font-weight: 600;
+      border-radius: 9999px;
+      padding: 12px 28px;
+      transition: all 0.3s ease;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-red:hover {
+      background-color: #d62828;
+      transform: scale(1.05);
+    }
+
+    .btn-blue {
+      background-color: #3b82f6;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .btn-blue:hover {
+      background-color: #2563eb;
+    }
+
+    .notif-card {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transition: all 0.3s;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .notif-card:hover {
+      box-shadow: 0 4px 16px rgba(230, 57, 70, 0.15);
+    }
+
+    .notif-card.unread {
+      background: #fef3f2;
+      border-left: 4px solid #e63946;
+    }
+
+    .notif-card.read {
+      opacity: 0.7;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.3s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #e63946;
+      color: white;
+      border-radius: 50%;
+      width: 10px;
+      height: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // 🔐 Verifica autenticação ANTES de renderizar
+    (async () => {
+    await checkAuth();
+
+    // === Navbar ===
+    function Navbar({ userId, notifCount }) {
+      const [fotoPerfil, setFotoPerfil] = React.useState(null);
+
+      React.useEffect(() => {
+        if (userId) {
+          fetch(`/usuarios/me`, { credentials: 'include' })
+            .then(res => res.json())
+            .then(data => setFotoPerfil(data.fotoPerfil))
+            .catch(err => console.error("Erro ao carregar foto de perfil:", err));
+        }
+      }, [userId]);
+
+      const handleLogout = () => {
+        localStorage.clear();
+        window.location.href = 'auth.html';
+      };
+
+      
+
+      return (
+        <header className="flex justify-between items-center px-8 py-4 bg-white shadow-sm sticky top-0 z-10 navbar-custom">
+          <nav>
+            <ul className="flex space-x-6 text-gray-800 font-medium">
+              <li><a href="index.html" className="hover:text-[#e63946] transition-colors">Início</a></li>
+              <li><a href="perfil.html" className="hover:text-[#e63946] transition-colors">Perfil</a></li>
+              <li><a href="treino_gerenciamento.html" className="hover:text-[#e63946] transition-colors">Treino</a></li>
+              <li><a href="social.html" className="hover:text-[#e63946] transition-colors">Social</a></li>
+              <li><a href="gamificacao.html" className="hover:text-[#e63946] transition-colors">Gamificação</a></li>
+              <li>
+                <a href="notificacoes.html" className="text-[#e63946] font-semibold nav-active relative">
+                  Notificações
+                  {notifCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                      {notifCount}
+                    </span>
+                  )}
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </header>
+      );
+    }
+
+    // === Componente Principal ===
+    function Notificacoes() {
+      const [notificacoes, setNotificacoes] = React.useState([]);
+      const [usuarios, setUsuarios] = React.useState({});
+      const [loading, setLoading] = React.useState(true);
+      const [mensagem, setMensagem] = React.useState('');
+      const [notifCount, setNotifCount] = React.useState(0);
+
+      const userId = parseInt(localStorage.getItem('userId')) || null;
+
+      // Carregar notificações
+      const carregarNotificacoes = React.useCallback(async () => {
+        if (!userId) return;
+        setLoading(true);
+        try {
+          const [notifsRes, usuariosRes, countRes] = await Promise.all([
+            fetch(`http://localhost:3002/notificacoes`, { credentials: 'include' }),
+            fetch(`http://localhost:3002/usuarios`, { credentials: 'include' }),
+            fetch(`/notificacoes/nao-lidas`, { credentials: 'include' })
+          ]);
+
+          const notifsData = await notifsRes.json();
+          const usuariosData = await usuariosRes.json();
+          const countData = await countRes.json();
+
+          setNotificacoes(Array.isArray(notifsData) ? notifsData : []);
+          setNotifCount(countData);
+
+          // Criar mapa de usuários por ID
+          const usuariosMap = {};
+          if (Array.isArray(usuariosData)) {
+            usuariosData.forEach(u => usuariosMap[u.idUsuario] = u);
+          }
+          setUsuarios(usuariosMap);
+        } catch (err) {
+          console.error("Erro ao carregar notificações:", err);
+          setNotificacoes([]);
+        } finally {
+          setLoading(false);
+        }
+      }, [userId]);
+
+      // Marcar todas como lidas automaticamente ao abrir a página
+      const marcarTodasComoLidas = React.useCallback(async () => {
+        try {
+          await fetch(`http://localhost:3002/notificacoes/marcar-todas-lidas`, {
+            method: 'PUT',
+            credentials: 'include'
+          });
+          // Recarrega para refletir as mudanças
+          carregarNotificacoes();
+        } catch (err) {
+          console.error("Erro ao marcar notificações como lidas:", err);
+        }
+      }, [carregarNotificacoes]);
+
+      React.useEffect(() => {
+        carregarNotificacoes();
+        // Marca todas como lidas automaticamente ao abrir a página
+        marcarTodasComoLidas();
+      }, [carregarNotificacoes, marcarTodasComoLidas]);
+
+      // Deletar notificação
+      const deletarNotificacao = async (idNotificacao) => {
+        if (!confirm('Deletar esta notificação?')) return;
+        
+        try {
+          await fetch(`http://localhost:3002/notificacoes/${idNotificacao}`, {
+            method: 'DELETE'
+          });
+          setMensagem('✅ Notificação deletada!');
+          carregarNotificacoes();
+          setTimeout(() => setMensagem(''), 3000);
+        } catch (err) {
+          setMensagem('❌ Erro ao deletar notificação');
+          console.error(err);
+        }
+      };
+
+      // Ícone por tipo de notificação
+      const getIcone = (tipo) => {
+        switch(tipo) {
+          case 'nudge': return '💪';
+          case 'amizade': return '👥';
+          case 'medalha': return '🏅';
+          default: return '🔔';
+        }
+      };
+
+      if (!userId) {
+        return (
+          <div className="text-center py-12">
+            <p className="text-xl text-red-600">Usuário não identificado. Redirecionando...</p>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-gray-50">
+          <Navbar userId={userId} notifCount={notifCount} />
+          
+
+          <div className="max-w-4xl mx-auto px-6 py-12">
+            {mensagem && (
+              <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg text-blue-800">
+                {mensagem}
+              </div>
+            )}
+
+            {loading ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500">Carregando notificações...</p>
+              </div>
+            ) : notificacoes.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500 text-lg">Você não tem notificações ainda.</p>
+              </div>
+            ) : (
+              <div className="fade-in">
+                {notificacoes.map(notif => {
+                  const remetente = usuarios[notif.idRemetente];
+                  const dataFormatada = new Date(notif.dataCriacao).toLocaleString('pt-BR');
+                  
+                  return (
+                    <div 
+                      key={notif.idNotificacao} 
+                      className={`notif-card ${notif.lida ? 'read' : 'unread'}`}
+                    >
+                      {!notif.lida && <div className="badge"></div>}
+                      
+                      <div className="flex items-start gap-4">
+                        <div className="text-3xl">{getIcone(notif.tipo)}</div>
+                        
+                        <div className="flex-1">
+                          <div className="flex justify-between items-start mb-2">
+                            <div>
+                              <p className="font-semibold text-gray-800">
+                                {remetente?.nome || 'Sistema'}
+                              </p>
+                              <p className="text-sm text-gray-500">{dataFormatada}</p>
+                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deletarNotificacao(notif.idNotificacao);
+                              }}
+                              className="text-gray-400 hover:text-red-600"
+                              title="Deletar"
+                            >
+                              <i className="fa-solid fa-trash"></i>
+                            </button>
+                          </div>
+                          
+                          <p className="text-gray-700">{notif.mensagem}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // === Footer ===
+    function Footer() {
+      return (
+        <footer className="text-center py-8 bg-gray-900 text-gray-300">
+          <p>&copy; 2025 FitTrack — Seu Gerenciador de Treinos</p>
+        </footer>
+      );
+    }
+
+    // === App ===
+    function App() {
+      const userId = parseInt(localStorage.getItem("userId")) || null;
+
+      if (!userId) {
+        alert("Usuário não logado! Redirecionando para login...");
+        window.location.href = "auth.html";
+        return null;
+      }
+
+      return (
+        <div className="flex flex-col min-h-screen">
+          <div className="flex-1">
+            <Notificacoes />
+          </div>
+          <Footer />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    })();
+  </script>
+</body>
+</html>
