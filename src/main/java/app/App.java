@@ -68,7 +68,12 @@ public class App {
         // ============================================
         // 🤖 IA — Rotas da Inteligência Artificial
         // ============================================
-        new IARoutes(gson).configurar();
+        String azureOpenAIKey = System.getenv("AZURE_OPENAI_KEY");
+        if (azureOpenAIKey != null && !azureOpenAIKey.isBlank()) {
+            new IARoutes(gson).configurar();
+        } else {
+            System.out.println("[App] Rotas de IA desabilitadas (AZURE_OPENAI_KEY não configurada).");
+        }
 
         // ============================================
         // Página inicial
